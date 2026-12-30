@@ -62,6 +62,10 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
 .badge{display:inline-block;background:var(--ice);color:var(--pine);border-radius:6px;padding:1px 7px;font-size:12px;margin-right:6px}
 .srcd{font-size:12px;color:var(--mut)}
 .srs .prompt{font-weight:600;margin:4px 0}
+.pbar{height:10px;background:#e3ece6;border-radius:999px;overflow:hidden;margin:8px 0 4px}
+.pbar i{display:block;height:100%;background:var(--pine);border-radius:999px}
+.say{border:1px solid #cfe7dc;background:#fff;color:var(--pine);border-radius:8px;padding:1px 9px;font-size:12.5px;cursor:pointer;margin-left:6px;vertical-align:middle}
+.autock{font-size:13px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -102,6 +106,37 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   function addDays(ds,n){var p=ds.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
   function srsAll(){try{return JSON.parse(localStorage.getItem('cet4:srs')||'{}')}catch(e){return {}}}
   function srsSave(o){try{localStorage.setItem('cet4:srs',JSON.stringify(o))}catch(e){}}
+  function speak(txt){
+    if(!('speechSynthesis' in window)){alert('这个浏览器不支持朗读，换 Chrome / Edge / Safari 试试');return}
+    try{window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(String(txt));u.lang='en-US';u.rate=0.88;window.speechSynthesis.speak(u)}catch(e){}
+  }
+  function sayBtn(txt,label){return '<button class="say" data-say="'+esc(txt)+'">'+(label||'🔊 朗读')+'</button>'}
+  function norm(s){return String(s||'').toLowerCase().replace(/[\u2019]/g,"'").replace(/[.,!?;:"'`]/g,' ').replace(/\s+/g,' ').trim()}
+  function diffCheck(user,ans){
+    var u=norm(user), a=norm(ans);
+    if(!u)return '<div class="why">（还没写，先试着自己写一句再核对）</div>';
+    if(u===a)return '<div class="right">✅ 自动核对：和参考答案一致（忽略大小写和标点）</div>';
+    var aw=a.split(' '), uw=u.split(' '), uset={}, miss=[];
+    uw.forEach(function(w){uset[w]=1});
+    aw.forEach(function(w){if(!uset[w]&&miss.indexOf(w)<0)miss.push(w)});
+    return '<div class="why">🔍 自动核对：还有 <b class="wrong">'+miss.length+'</b> 个词和参考答案不同：<b class="wrong">'+esc(miss.join('、'))+'</b>（先自己找哪里错，再看答案）</div>';
+  }
+  function exportData(){
+    var o={}; for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i); if(k&&k.indexOf('cet4:')===0)o[k]=localStorage.getItem(k)}
+    var blob=new Blob([JSON.stringify({app:'cet4-review',time:new Date().toISOString(),data:o},null,1)],{type:'application/json'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='cet4-progress-'+todayStr()+'.json';
+    document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+  }
+  function importData(f){
+    var r=new FileReader();
+    r.onload=function(){
+      try{var j=JSON.parse(r.result);var d=j.data||j;if(!d||typeof d!=='object')throw 1;
+        Object.keys(d).forEach(function(k){if(k.indexOf('cet4:')===0&&typeof d[k]==='string')localStorage.setItem(k,d[k])});
+        alert('✅ 进度已恢复');location.reload();
+      }catch(e){alert('文件格式不对，导入失败')}
+    };
+    r.readAsText(f);
+  }
 
   function dayItems(d){
     var out=[], day=window.DAYS&&window.DAYS[d]; if(!day)return out;
@@ -172,8 +207,14 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
         if(dd<=today)due.push(x); else if(dd<nextDue)nextDue=dd;
       });
     });
-    var doneToday=0; Object.keys(srs).forEach(function(k){if(srs[k].last===today)doneToday++});
-    var h='<div class="banner">🧠 <b>艾宾浩斯遗忘曲线</b>：学完后的第 <b>1、2、4、7、15、30</b> 天各复习一次。每次答「✅ 会」→ 下次间隔拉长；答「❌ 不会」→ 明天重来。<br>今天待复习 <b>'+due.length+'</b> 项 ｜ 今天已复习 <b>'+doneToday+'</b> 项 ｜ 已稳固掌握（连续 3 次会）<b>'+mastered+'</b>/'+total+'</div>';
+    var daysSet={}, doneToday=0;
+    Object.keys(srs).forEach(function(k){if(srs[k].last){daysSet[srs[k].last]=1;if(srs[k].last===today)doneToday++}});
+    var st=0, sd=daysSet[today]?today:addDays(today,-1);
+    while(daysSet[sd]){st++;sd=addDays(sd,-1)}
+    var totalToday=due.length+doneToday, pct=totalToday?Math.round(doneToday*100/totalToday):100;
+    var h='<div class="banner">🧠 <b>艾宾浩斯遗忘曲线</b>：学完后的第 <b>1、2、4、7、15、30</b> 天各复习一次。每次答「✅ 会」→ 下次间隔拉长；答「❌ 不会」→ 明天重来。'+
+      '<div class="pbar"><i style="width:'+pct+'"></i></div>'+
+      '今天已复习 <b>'+doneToday+'</b>/'+totalToday+' 项（'+pct+'%）｜ 待复习 <b>'+due.length+'</b> 项 ｜ 🔥 连续打卡 <b>'+st+'</b> 天 ｜ 已稳固 <b>'+mastered+'</b>/'+total+'</div>';
     if(!due.length){
       h+='<div class="card">🎉 今天的遗忘曲线复习全部做完了！下次到期：<b>'+nextDue+'</b>。可以切到「中译英」「选择」自由练习，或写今天的作文。</div>';
       return h;
@@ -188,6 +229,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
           '<div class="prompt">'+esc(x.prompt)+'</div>'+
           '<button class="btn" data-tog="srs-'+x.key+'">看答案</button>'+
           '<div class="hide" data-x="srs-'+x.key+'"><div class="right" style="margin-top:4px">✅ '+esc(x.answer)+'</div>'+(x.extra?'<div class="why">'+esc(x.extra)+'</div>':'')+
+          '<div style="margin-top:4px">'+sayBtn(x.answer)+'</div>'+
           '<div class="row" style="margin-top:6px"><span class="mark ok" data-srs="'+x.key+'" data-v="1">✅ 会</span> <span class="mark no" data-srs="'+x.key+'" data-v="0">❌ 不会</span></div></div></div>';
       });
     });
@@ -197,7 +239,9 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   /* ---------- 每日留档 ---------- */
   function renderArc(){
     var today=todayStr(), srs=srsAll(), idx=window.REVIEW_INDEX||[];
-    var h='<div class="banner">📁 <b>每日留档</b>：每天学过的句型、错题、题库、范文都永久保存在这里；复习进度按遗忘曲线记录在本机。共 <b>'+idx.length+'</b> 天。</div>';
+    var h='<div class="banner">📁 <b>每日留档</b>：每天学过的句型、错题、题库、范文都永久保存在这里；复习进度按遗忘曲线记录在本机。共 <b>'+idx.length+'</b> 天。</div>'+
+      '<div class="card"><div style="font-weight:600">💾 进度备份 / 恢复</div><div class="why" style="font-size:13px;margin:4px 0">复习进度只存在这台设备的浏览器里（清缓存、换手机就没了）。定期点「导出进度」存一份 JSON；换设备后点「导入进度」恢复。</div>'+
+      '<button class="btn" data-bk="exp">⬇️ 导出进度</button> <button class="btn" data-bk="imp">⬆️ 导入进度</button><input type="file" id="impfile" accept=".json,application/json" class="hide"></div>';
     idx.forEach(function(it){
       var day=window.DAYS&&window.DAYS[it.date]; if(!day)return;
       var items=dayItems(it.date), reviewed=0, passed=0, lv3=0, next='';
@@ -215,31 +259,32 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
 
   /* ---------- 当天内容各标签 ---------- */
   function renderPat(){
-    return '<div class="banner">先看中文，在心里说出英文句型和例句，再点“显示”核对。</div>'+D.patterns.map(function(p,i){
+    return '<div class="banner">先看中文，在心里说出英文句型和例句，再点“显示”核对；点 🔊 跟读。</div>'+D.patterns.map(function(p,i){
       return '<div class="card pat"><div class="cn">'+(i+1)+'. '+esc(p.cn)+'</div>'+
         '<div class="en hide" data-x="pe'+i+'">'+esc(p.en)+'</div>'+
-        '<div class="eg hide" data-x="pe'+i+'"><b>例：</b>'+esc(p.eg_en)+'<br><span>'+esc(p.eg_cn)+'</span></div>'+
+        '<div class="eg hide" data-x="pe'+i+'"><b>例：</b>'+esc(p.eg_en)+sayBtn(p.eg_en)+'<br><span>'+esc(p.eg_cn)+'</span></div>'+
         '<button class="btn" data-tog="pe'+i+'">显示英文</button></div>';
     }).join('');
   }
   function renderMis(){
     return D.mistakes.map(function(g){
       return '<h3>'+esc(g.name)+'</h3><div class="card" style="padding:6px 10px"><table><tr><th>你的写法</th><th>正确写法</th><th>原因</th></tr>'+
-        g.items.map(function(m){return '<tr><td class="wrong">'+esc(m.wrong)+'</td><td class="right">'+esc(m.right)+'</td><td class="why">'+esc(m.why)+'</td></tr>'}).join('')+'</table></div>';
+        g.items.map(function(m){return '<tr><td class="wrong">'+esc(m.wrong)+'</td><td class="right">'+esc(m.right)+sayBtn(m.right,'🔊')+'</td><td class="why">'+esc(m.why)+'</td></tr>'}).join('')+'</table></div>';
     }).join('');
   }
   function renderTr(){
     var marks=store.get('trmark',{});
     var done=0,yes=0;
     D.translate.forEach(function(t,i){if(marks[i]==='ok'){done++;yes++}else if(marks[i]==='no'){done++}});
-    var h='<div class="banner">看中文写英文（3 秒思路 → 写 → 点“看答案”核对 → 自评）。已练 '+done+'/'+D.translate.length+'，会 '+yes+' 题。</div>';
+    var h='<div class="banner">看中文写英文（3 秒思路 → 写 → 点“看答案”，系统自动帮你核对漏了哪些词 → 自评）。已练 '+done+'/'+D.translate.length+'，会 '+yes+' 题。</div>';
     D.translate.forEach(function(t,i){
       h+='<div class="card tr"><div class="cn">'+(i+1)+'. '+esc(t.cn)+'</div>'+
         '<textarea data-tr="'+i+'" placeholder="在这里写英文…">'+esc(store.get('tr'+i,''))+'</textarea>'+
         '<div class="row"><button class="btn" data-ans="'+i+'">看答案</button>'+
         '<span class="mark'+(marks[i]==='ok'?' ok':'')+'" data-mk="'+i+'" data-v="ok">✅ 我会</span>'+
         '<span class="mark'+(marks[i]==='no'?' no':'')+'" data-mk="'+i+'" data-v="no">❌ 不会</span></div>'+
-        '<div class="ans" id="ans'+i+'">'+esc(t.en)+'</div></div>';
+        '<div class="autock" id="autock'+i+'"></div>'+
+        '<div class="ans" id="ans'+i+'">'+esc(t.en)+sayBtn(t.en)+'</div></div>';
     });
     return h;
   }
@@ -264,7 +309,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   function renderEs(){
     if(!D.essays||!D.essays.length)return '<div class="card">今天没有范文（整篇作文写完会补上）。</div>';
     return D.essays.map(function(e){
-      return '<div class="card essay"><h3 style="margin-top:0">'+esc(e.title)+' <span style="font-weight:400;color:var(--mut);font-size:12.5px">'+e.words+' 词</span></h3>'+
+      return '<div class="card essay"><h3 style="margin-top:0">'+esc(e.title)+' <span style="font-weight:400;color:var(--mut);font-size:12.5px">'+e.words+' 词</span>'+sayBtn(e.en.join(' '),'🔊 朗读全文')+'</h3>'+
         e.en.map(function(p){return '<p>'+esc(p)+'</p>'}).join('')+
         '<button class="btn" data-cn="1">显示中文</button>'+
         '<div class="cn" data-cnbox="1">'+e.cn.map(function(p){return '<p>'+esc(p)+'</p>'}).join('')+'</div></div>';
@@ -281,13 +326,18 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     var v=$('view');
     v.onclick=function(e){
       var t=e.target;
+      if(t.dataset.say){speak(t.dataset.say);return}
+      if(t.dataset.bk==='exp'){exportData();return}
+      if(t.dataset.bk==='imp'){$('impfile').click();return}
       if(t.dataset.srs){var k=t.dataset.srs, val=+t.dataset.v, s=srsAll(), r=s[k]||{lv:0}, td=todayStr();
         if(val){var nl=(r.lv||0)+1; s[k]={lv:nl,last:td,due:addDays(td,SRS_INT[Math.min(nl-1,SRS_INT.length-1)])}}
         else{s[k]={lv:0,last:td,due:addDays(td,1)}}
         srsSave(s); render(); return}
       if(t.dataset.open){setTab('pat'); load(t.dataset.open); [].forEach.call($('chips').children,function(c){c.classList.toggle('on',c.dataset.d===t.dataset.open)}); return}
       if(t.dataset.tog){var box=v.querySelectorAll('[data-x="'+t.dataset.tog+'"]');var on=box.length&&!box[0].classList.contains('hide');[].forEach.call(box,function(b){b.classList.toggle('hide',on)});t.textContent=on?'隐藏':'显示';return}
-      if(t.dataset.ans!==undefined){var el=$('ans'+t.dataset.ans);el.classList.toggle('show');t.textContent=el.classList.contains('show')?'隐藏答案':'看答案';return}
+      if(t.dataset.ans!==undefined){var el=$('ans'+t.dataset.ans);el.classList.toggle('show');t.textContent=el.classList.contains('show')?'隐藏答案':'看答案';
+        if(el.classList.contains('show')){var ta=v.querySelector('textarea[data-tr="'+t.dataset.ans+'"]');var cb=$('autock'+t.dataset.ans);if(cb)cb.innerHTML=diffCheck(ta?ta.value:'',D.translate[+t.dataset.ans].en)}
+        return}
       if(t.dataset.mk!==undefined){var marks=store.get('trmark',{});marks[t.dataset.mk]=t.dataset.v;store.set('trmark',marks);render();return}
       if(t.dataset.ch!==undefined){var picked=store.get('ch',{});picked[t.dataset.ch]=+t.dataset.o;store.set('ch',picked);render();return}
       if(t.dataset.cn){var cbox=t.nextElementSibling;cbox.classList.toggle('show');t.textContent=cbox.classList.contains('show')?'隐藏中文':'显示中文';return}
@@ -296,6 +346,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
       if(e.target.dataset.tr!==undefined)store.set('tr'+e.target.dataset.tr,e.target.value);
       if(e.target.dataset.ck!==undefined){var ck=store.get('ck',{});ck[e.target.dataset.ck]=e.target.checked;store.set('ck',ck)}
     };
+    v.onchange=function(e){if(e.target.id==='impfile'&&e.target.files&&e.target.files[0])importData(e.target.files[0])};
   }
   init();
 })();
