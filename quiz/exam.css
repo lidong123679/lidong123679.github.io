@@ -1,0 +1,41 @@
+/* 期末复习模块样式（只作用于题库里的 词汇 / 完型 / 翻译 资料） */
+.xpills{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.xp{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13.5px;color:var(--mid);cursor:pointer}
+.xp.on{background:var(--main);border-color:var(--main);color:#fff;font-weight:600}
+.xcount-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.xcount-n{font-size:34px;font-weight:700;color:var(--main);line-height:1;margin-right:4px}
+.xcount-u{font-size:15px;font-weight:600}
+.xdatel{font-size:13px;color:var(--mid);display:flex;align-items:center;gap:6px}
+.xdatel input{border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit;background:var(--card);color:var(--ink)}
+.xtask{padding:8px 0;border-top:1px dashed var(--line)}
+.xtask:first-of-type{border-top:0}
+.xtask-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;flex-wrap:wrap}
+.xbar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:6px}
+.xbar i{display:block;height:100%;background:var(--main);border-radius:99px}
+.xlist{margin:6px 0 0;padding-left:20px;font-size:13.5px;color:var(--mid)}
+.xlist li{margin:3px 0}
+.xtbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:6;background:var(--card)}
+.xtbar b{font-size:20px;color:var(--main);font-variant-numeric:tabular-nums}
+.xsheet{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0 2px}
+.xcell{width:26px;height:26px;border-radius:6px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mut);background:var(--paper)}
+.xcell.done{background:var(--main);border-color:var(--main);color:#fff}
+.xsep{width:1px;height:20px;background:var(--line)}
+.xq{padding:9px 0;border-top:1px dashed var(--line)}
+.xq:first-of-type{border-top:0}
+.xq-t{font-size:14.5px;margin-bottom:5px}
+.xno{color:var(--main);font-weight:700;margin-right:2px}
+.xin{max-width:none;width:100%}
+.xgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.xgitem{display:flex;align-items:center;gap:5px;font-size:13px}
+.xblank{color:var(--main);font-weight:700}
+.xscore{text-align:center}
+.xscore-n{font-size:52px;font-weight:800;color:var(--main);line-height:1.1}
+.xscore-d{font-size:15px;color:var(--mid)}
+.xparts{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.xpart{border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:13px;color:var(--mid);display:flex;flex-direction:column;align-items:center}
+.xpart b{font-size:18px;color:var(--ink)}
+.xres{padding:8px 0;border-top:1px dashed var(--line);font-size:13.5px}
+.xres:first-of-type{border-top:0}
+.xres-q{margin-top:3px;color:var(--ink)}
+.xsec{font-weight:600;margin:8px 0 4px;color:var(--main)}
+@media (max-width:480px){ .xgrid{grid-template-columns:repeat(2,1fr)} .xscore-n{font-size:44px} .xcount-n{font-size:30px} }
