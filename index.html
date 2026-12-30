@@ -76,7 +76,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
 <div class="wrap">
 <header>
   <h1>四级作文 · 每日复习站<small>遗忘曲线 · 每日留档</small></h1>
-  <div class="links"><a href="https://github.com/lidong123679/lidong123679.github.io" target="_blank">GitHub</a></div>
+  <div class="links"><span id="syncst" style="color:var(--mut);font-size:12.5px"></span><a href="https://github.com/lidong123679/lidong123679.github.io" target="_blank">GitHub</a></div>
 </header>
 <div class="note" id="datebar"></div>
 <div class="chips" id="chips"></div>
@@ -95,7 +95,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   <button class="tab" data-t="arc">📁 留档</button>
 </div>
 <div id="view"></div>
-<footer>遗忘曲线：学完第 1、2、4、7、15、30 天复习 ｜ 数据随每天课后提交同步</footer>
+<footer>遗忘曲线：学完第 1、2、4、7、15、30 天复习 ｜ 每次做题自动云同步，换设备不丢</footer>
 </div>
 <script src="data/index.js"></script>
 <script src="data/tips.js"></script>
@@ -108,6 +108,92 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     get:function(k,d){try{var v=localStorage.getItem('cet4:'+date+':'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
     set:function(k,v){try{localStorage.setItem('cet4:'+date+':'+k,JSON.stringify(v))}catch(e){}}
   };
+
+  /* ---------- 云同步（textdb.dev 免登录 JSON 存储）：每次做题自动上传，换设备/清缓存后自动拉回 ---------- */
+  var SYNC_URL='https://textdb.dev/api/data/00cde9d9-ddeb-4a67-968e-88d41ea02fbf';
+  var SYNC_UPD='cet4:syncupd';
+  var pushing=false, pushAgain=false, pushTimer=null;
+  function isSyncKey(k){return k.indexOf('cet4:sync')===0}
+  function setSyncUI(t,ok){var el=$('syncst');if(el){el.textContent=t;el.style.color=ok===false?'var(--warn)':'var(--mut)'}var e2=$('syncst2');if(e2){e2.textContent=t;e2.style.color=ok===false?'var(--warn)':'var(--mut)'}}
+  function hhmm(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())}
+  function markDirty(){
+    try{localStorage.setItem(SYNC_UPD,String(Date.now()))}catch(e){}
+    clearTimeout(pushTimer); pushTimer=setTimeout(function(){pushNow()},1500);
+  }
+  (function(){
+    try{
+      var raw=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        raw.call(this,k,v);
+        if(this===localStorage&&typeof k==='string'&&k.indexOf('cet4:')===0&&!isSyncKey(k))markDirty();
+      };
+    }catch(e){}
+  })();
+  function snapshot(){
+    var data={};
+    for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('cet4:')===0&&!isSyncKey(k))data[k]=localStorage.getItem(k)}
+    return {app:'cet4-review',updated:+(localStorage.getItem(SYNC_UPD)||0),time:new Date().toISOString(),data:data};
+  }
+  function remoteGet(){
+    return fetch(SYNC_URL+'?t='+Date.now(),{cache:'no-store'}).then(function(r){
+      if(r.status===404)return null;
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return r.text();
+    }).then(function(t){
+      if(!t||!t.replace(/\s/g,''))return null;
+      var j=JSON.parse(t); return (j&&j.data)?j:null;
+    });
+  }
+  function pushNow(){
+    if(pushing){pushAgain=true;return Promise.resolve(false)}
+    pushing=true; setSyncUI('☁️ 同步中…');
+    var snap=snapshot();
+    return fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snap)})
+      .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text()})
+      .then(function(){setSyncUI('☁️ 已同步 '+hhmm());return true})
+      .catch(function(){setSyncUI('⚠️ 云同步连不上（已存本机）',false);return false})
+      .then(function(ok){pushing=false;if(pushAgain){pushAgain=false;return pushNow()}return ok});
+  }
+  function applyRemote(rem){
+    var del=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('cet4:')===0&&!isSyncKey(k))del.push(k)}
+    del.forEach(function(k){localStorage.removeItem(k)});
+    Object.keys(rem.data).forEach(function(k){if(k.indexOf('cet4:')===0&&typeof rem.data[k]==='string')localStorage.setItem(k,rem.data[k])});
+    localStorage.setItem(SYNC_UPD,String(rem.updated||Date.now()));
+  }
+  function rerenderDay(){var idx=window.REVIEW_INDEX||[];if(!idx.length)return;date=idx[0].date;D=window.DAYS&&window.DAYS[date];render()}
+  function bootSync(){
+    init();
+    setSyncUI('☁️ 检查云端…');
+    remoteGet().then(function(rem){
+      var localUpd=+(localStorage.getItem(SYNC_UPD)||0);
+      if(rem&&rem.updated>localUpd&&Object.keys(rem.data||{}).length){
+        applyRemote(rem); setSyncUI('☁️ 已从云端恢复 '+hhmm());
+        if(D)rerenderDay();
+        return;
+      }
+      if(Object.keys(snapshot().data).length)pushNow(); else setSyncUI('☁️ 云同步已开启');
+    }).catch(function(){setSyncUI('⚠️ 云同步暂时连不上',false)});
+  }
+  function manualSync(){
+    setSyncUI('☁️ 同步中…');
+    remoteGet().then(function(rem){
+      var localUpd=+(localStorage.getItem(SYNC_UPD)||0);
+      if(rem&&rem.updated>localUpd&&Object.keys(rem.data||{}).length){
+        applyRemote(rem); alert('✅ 已从云端拉取最新进度'); location.reload(); return;
+      }
+      return pushNow().then(function(ok){if(ok)alert('✅ 本机进度已上传到云端')});
+    }).catch(function(){setSyncUI('⚠️ 云同步连不上',false);alert('云同步暂时连不上，进度仍保存在本机，稍后再试')});
+  }
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden)return;
+    remoteGet().then(function(rem){
+      var localUpd=+(localStorage.getItem(SYNC_UPD)||0);
+      if(rem&&rem.updated>localUpd&&Object.keys(rem.data||{}).length){
+        applyRemote(rem); setSyncUI('☁️ 已更新云端进度 '+hhmm());
+        if(D)rerenderDay();
+      }
+    }).catch(function(){});
+  });
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function pad(n){return n<10?'0'+n:''+n}
   function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -134,7 +220,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     return '<div class="why">🔍 自动核对：还有 <b class="wrong">'+miss.length+'</b> 个词和参考答案不同：<b class="wrong">'+esc(miss.join('、'))+'</b>（先自己找哪里错，再看答案）</div>';
   }
   function exportData(){
-    var o={}; for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i); if(k&&k.indexOf('cet4:')===0)o[k]=localStorage.getItem(k)}
+    var o={}; for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i); if(k&&k.indexOf('cet4:')===0&&!isSyncKey(k))o[k]=localStorage.getItem(k)}
     var blob=new Blob([JSON.stringify({app:'cet4-review',time:new Date().toISOString(),data:o},null,1)],{type:'application/json'});
     var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='cet4-progress-'+todayStr()+'.json';
     document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
@@ -296,8 +382,10 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   /* ---------- 每日留档 ---------- */
   function renderArc(){
     var today=todayStr(), srs=srsAll(), idx=window.REVIEW_INDEX||[];
-    var h='<div class="banner">📁 <b>每日留档</b>：每天学过的句型、错题、题库、范文都永久保存在这里；复习进度按遗忘曲线记录在本机。共 <b>'+idx.length+'</b> 天。</div>'+
-      '<div class="card"><div style="font-weight:600">💾 进度备份 / 恢复</div><div class="why" style="font-size:13px;margin:4px 0">复习进度只存在这台设备的浏览器里（清缓存、换手机就没了）。定期点「导出进度」存一份 JSON；换设备后点「导入进度」恢复。</div>'+
+    var h='<div class="banner">📁 <b>每日留档</b>：每天学过的句型、错题、题库、范文都永久保存在这里；复习进度按遗忘曲线记录，并且<b>每次做题都会自动同步到云端</b>。共 <b>'+idx.length+'</b> 天。</div>'+
+      '<div class="card"><div style="font-weight:600">☁️ 云同步（自动）</div><div class="why" style="font-size:13px;margin:4px 0">每次做题自动上传；换手机、换浏览器、清缓存后再打开，会自动把进度拉回来。右上角显示「☁️ 已同步 时:分」就说明存好了；看到 ⚠️ 就连上网络后再点下面按钮。</div>'+
+      '<button class="btn solid" data-bk="sync">🔄 立即同步</button> <span id="syncst2" style="font-size:12.5px;color:var(--mut);margin-left:6px"></span></div>'+
+      '<div class="card"><div style="font-weight:600">💾 额外保险：导出 / 导入 JSON</div><div class="why" style="font-size:13px;margin:4px 0">想再留一份底时，点「导出进度」存一份 JSON 文件；需要时点「导入进度」恢复。</div>'+
       '<button class="btn" data-bk="exp">⬇️ 导出进度</button> <button class="btn" data-bk="imp">⬆️ 导入进度</button><input type="file" id="impfile" accept=".json,application/json" class="hide"></div>';
     idx.forEach(function(it){
       var day=window.DAYS&&window.DAYS[it.date]; if(!day)return;
@@ -417,6 +505,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
       if(t.dataset.say){speak(t.dataset.say);return}
       if(t.dataset.bk==='exp'){exportData();return}
       if(t.dataset.bk==='imp'){$('impfile').click();return}
+      if(t.dataset.bk==='sync'){manualSync();return}
       if(t.dataset.wdel){wrongDel(t.dataset.wdel);render();return}
       if(t.dataset.sp){var act=t.dataset.sp, list=(D&&D.translate)||[]; if(!list.length)return; var i=spIdx(list.length);
         if(act==='prev'&&i>0){store.set('spi',i-1);render();return}
@@ -447,7 +536,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     };
     v.onchange=function(e){if(e.target.id==='impfile'&&e.target.files&&e.target.files[0])importData(e.target.files[0])};
   }
-  init();
+  bootSync();
 })();
 </script>
 </body>
