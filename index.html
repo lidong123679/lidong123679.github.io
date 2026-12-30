@@ -25,8 +25,6 @@ h1 small{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
 .tabs{position:sticky;top:0;z-index:5;background:rgba(245,247,243,.96);backdrop-filter:blur(4px);display:flex;gap:4px;padding:8px 0;border-bottom:1px solid var(--line);overflow-x:auto;-webkit-overflow-scrolling:touch}
 .tab{white-space:nowrap;border:0;background:none;padding:7px 12px;border-radius:8px;font-size:14px;color:var(--mid);cursor:pointer}
 .tab.on{background:var(--ice);color:var(--pine);font-weight:600}
-.panel{display:none;padding-top:14px}
-.panel.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin:0 0 11px}
 .pat .cn{font-weight:600;margin-bottom:2px}
 .pat .en{color:var(--pine);font-weight:600}
@@ -61,58 +59,95 @@ h3{font-size:15px;margin:16px 0 8px;color:var(--pine)}
 .chk input{width:18px;height:18px;margin-top:3px;accent-color:var(--pine)}
 footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
 .banner{background:var(--ice);border:1px solid #cfe7dc;border-radius:10px;padding:9px 13px;font-size:13.5px;color:#1c4a3e;margin-bottom:12px}
+.badge{display:inline-block;background:var(--ice);color:var(--pine);border-radius:6px;padding:1px 7px;font-size:12px;margin-right:6px}
+.srcd{font-size:12px;color:var(--mut)}
+.srs .prompt{font-weight:600;margin:4px 0}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <h1>四级作文 · 每日复习站<small>每天课后自动同步</small></h1>
-  <div class="links"><a href="./bank/2026-12-29.txt" target="_blank">今日题库 TXT</a><a href="https://github.com/lidong123679/lidong123679.github.io" target="_blank">GitHub</a></div>
+  <h1>四级作文 · 每日复习站<small>遗忘曲线 · 每日留档</small></h1>
+  <div class="links"><a href="https://github.com/lidong123679/lidong123679.github.io" target="_blank">GitHub</a></div>
 </header>
-<div class="note" id="note"></div>
+<div class="note" id="datebar"></div>
 <div class="chips" id="chips"></div>
 <div class="stats" id="stats"></div>
 <div class="tabs" id="tabs">
-  <button class="tab on" data-t="pat">句型</button>
+  <button class="tab on" data-t="srs">⏰ 今日复习</button>
+  <button class="tab" data-t="pat">句型</button>
   <button class="tab" data-t="mis">错题</button>
   <button class="tab" data-t="tr">中译英</button>
   <button class="tab" data-t="ch">选择</button>
   <button class="tab" data-t="es">范文</button>
   <button class="tab" data-t="ck">清单</button>
+  <button class="tab" data-t="arc">📁 留档</button>
 </div>
 <div id="view"></div>
-<footer>句型 · 错题 · 中译英题库 · 选择 · 范文 · 复习清单 ｜ 数据随每天课后提交同步</footer>
+<footer>遗忘曲线：学完第 1、2、4、7、15、30 天复习 ｜ 数据随每天课后提交同步</footer>
 </div>
 <script src="data/index.js"></script>
 <script>
 (function(){
   var $=function(id){return document.getElementById(id)};
-  var date=null, D=null, curTab='pat';
+  var date=null, D=null, curTab='srs';
+  var SRS_INT=[2,4,7,15,30,60];
   var store={
     get:function(k,d){try{var v=localStorage.getItem('cet4:'+date+':'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
     set:function(k,v){try{localStorage.setItem('cet4:'+date+':'+k,JSON.stringify(v))}catch(e){}}
   };
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function pad(n){return n<10?'0'+n:''+n}
+  function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function addDays(ds,n){var p=ds.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function srsAll(){try{return JSON.parse(localStorage.getItem('cet4:srs')||'{}')}catch(e){return {}}}
+  function srsSave(o){try{localStorage.setItem('cet4:srs',JSON.stringify(o))}catch(e){}}
+
+  function dayItems(d){
+    var out=[], day=window.DAYS&&window.DAYS[d]; if(!day)return out;
+    day.patterns.forEach(function(p,i){out.push({key:d+'|pat|'+i,date:d,type:'句型',prompt:p.cn,answer:p.en,extra:p.eg_en+'　'+p.eg_cn})});
+    day.mistakes.forEach(function(g,gi){g.items.forEach(function(m,ii){out.push({key:d+'|mis|'+gi+'-'+ii,date:d,type:'错题纠错',prompt:'❌ '+m.wrong,answer:m.right,extra:m.why})})});
+    day.translate.forEach(function(t,i){out.push({key:d+'|tr|'+i,date:d,type:'中译英',prompt:t.cn,answer:t.en,extra:''})});
+    return out;
+  }
+  function ensureDay(d){
+    return new Promise(function(res){
+      if(window.DAYS&&window.DAYS[d]){res(window.DAYS[d]);return}
+      var s=document.createElement('script'); s.src='data/day-'+d+'.js';
+      s.onload=function(){res(window.DAYS&&window.DAYS[d])};
+      s.onerror=function(){res(null)};
+      document.head.appendChild(s);
+    });
+  }
 
   function init(){
     var idx=window.REVIEW_INDEX||[];
     if(!idx.length){$('view').innerHTML='<div class="card">题库还没同步，等下课后再来。</div>';return}
     $('chips').innerHTML=idx.map(function(d,i){return '<button class="chip'+(i===0?' on':'')+'" data-d="'+d.date+'">'+d.date.slice(5)+' · '+esc(d.title)+'</button>'}).join('');
     $('chips').onclick=function(e){var b=e.target.closest('.chip');if(!b)return;[].forEach.call(this.children,function(c){c.classList.toggle('on',c===b)});load(b.dataset.d)};
-    $('tabs').onclick=function(e){var b=e.target.closest('.tab');if(!b)return;curTab=b.dataset.t;[].forEach.call(this.children,function(c){c.classList.toggle('on',c===b)});render()};
-    load(idx[0].date);
+    $('tabs').onclick=function(e){var b=e.target.closest('.tab');if(!b)return;setTab(b.dataset.t)};
+    Promise.all(idx.map(function(x){return ensureDay(x.date)})).then(function(){
+      date=idx[0].date; D=window.DAYS[date];
+      $('datebar').innerHTML='📅 今天 '+todayStr()+'　'+esc(D.title)+(D.note?'　'+esc(D.note):'');
+      render();
+    });
+  }
+  function setTab(t){
+    curTab=t;
+    [].forEach.call($('tabs').children,function(c){c.classList.toggle('on',c.dataset.t===t)});
+    render();
   }
   function load(d){
     date=d;
-    var s=document.createElement('script');
-    s.src='data/day-'+d+'.js';
-    s.onload=function(){D=window.DAYS&&window.DAYS[d];render()};
-    s.onerror=function(){$('view').innerHTML='<div class="card">没找到 '+d+' 的数据</div>'};
+    var done=function(){D=window.DAYS&&window.DAYS[d];render()};
+    if(window.DAYS&&window.DAYS[d]){done();return}
+    var s=document.createElement('script'); s.src='data/day-'+d+'.js'; s.onload=done; s.onerror=function(){$('view').innerHTML='<div class="card">没找到 '+d+' 的数据</div>'};
     document.head.appendChild(s);
   }
   function render(){
+    if(curTab==='srs'){ $('stats').innerHTML=''; $('view').innerHTML=renderSrs(); bind(); return }
+    if(curTab==='arc'){ $('stats').innerHTML=''; $('view').innerHTML=renderArc(); bind(); return }
     if(!D)return;
-    $('note').innerHTML=esc(D.title)+(D.note?'　'+esc(D.note):'');
     $('stats').innerHTML='<span class="stat">句型<b>'+D.patterns.length+'</b></span><span class="stat">错题<b>'+D.mistakes.reduce(function(a,g){return a+g.items.length},0)+'</b></span><span class="stat">中译英<b>'+D.translate.length+'</b></span><span class="stat">选择<b>'+D.choice.length+'</b></span>';
     var h='';
     if(curTab==='pat')h=renderPat();
@@ -124,6 +159,61 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     $('view').innerHTML=h;
     bind();
   }
+
+  /* ---------- 遗忘曲线复习 ---------- */
+  function renderSrs(){
+    var today=todayStr(), srs=srsAll(), idx=window.REVIEW_INDEX||[];
+    var due=[], total=0, mastered=0, nextDue='9999-12-31';
+    idx.forEach(function(it){
+      dayItems(it.date).forEach(function(x){
+        total++;
+        var r=srs[x.key], dd=r?r.due:addDays(x.date,1);
+        if(r&&r.lv>=3)mastered++;
+        if(dd<=today)due.push(x); else if(dd<nextDue)nextDue=dd;
+      });
+    });
+    var doneToday=0; Object.keys(srs).forEach(function(k){if(srs[k].last===today)doneToday++});
+    var h='<div class="banner">🧠 <b>艾宾浩斯遗忘曲线</b>：学完后的第 <b>1、2、4、7、15、30</b> 天各复习一次。每次答「✅ 会」→ 下次间隔拉长；答「❌ 不会」→ 明天重来。<br>今天待复习 <b>'+due.length+'</b> 项 ｜ 今天已复习 <b>'+doneToday+'</b> 项 ｜ 已稳固掌握（连续 3 次会）<b>'+mastered+'</b>/'+total+'</div>';
+    if(!due.length){
+      h+='<div class="card">🎉 今天的遗忘曲线复习全部做完了！下次到期：<b>'+nextDue+'</b>。可以切到「中译英」「选择」自由练习，或写今天的作文。</div>';
+      return h;
+    }
+    var groups={};
+    due.forEach(function(x){(groups[x.date]=groups[x.date]||[]).push(x)});
+    Object.keys(groups).sort().forEach(function(d){
+      h+='<h3>'+d+' 学的（'+groups[d].length+' 项待复习）</h3>';
+      groups[d].forEach(function(x){
+        var r=srs[x.key], lv=r?(r.lv||0):0, round=lv+1;
+        h+='<div class="card srs"><div><span class="badge">'+x.type+'</span><span class="srcd">第 '+round+' 次复习 · 学于 '+d.slice(5)+'</span></div>'+
+          '<div class="prompt">'+esc(x.prompt)+'</div>'+
+          '<button class="btn" data-tog="srs-'+x.key+'">看答案</button>'+
+          '<div class="hide" data-x="srs-'+x.key+'"><div class="right" style="margin-top:4px">✅ '+esc(x.answer)+'</div>'+(x.extra?'<div class="why">'+esc(x.extra)+'</div>':'')+
+          '<div class="row" style="margin-top:6px"><span class="mark ok" data-srs="'+x.key+'" data-v="1">✅ 会</span> <span class="mark no" data-srs="'+x.key+'" data-v="0">❌ 不会</span></div></div></div>';
+      });
+    });
+    return h;
+  }
+
+  /* ---------- 每日留档 ---------- */
+  function renderArc(){
+    var today=todayStr(), srs=srsAll(), idx=window.REVIEW_INDEX||[];
+    var h='<div class="banner">📁 <b>每日留档</b>：每天学过的句型、错题、题库、范文都永久保存在这里；复习进度按遗忘曲线记录在本机。共 <b>'+idx.length+'</b> 天。</div>';
+    idx.forEach(function(it){
+      var day=window.DAYS&&window.DAYS[it.date]; if(!day)return;
+      var items=dayItems(it.date), reviewed=0, passed=0, lv3=0, next='';
+      items.forEach(function(x){var r=srs[x.key]; if(r){reviewed++; if(r.lv>0)passed++; if(r.lv>=3)lv3++; if(!next||r.due<next)next=r.due}});
+      if(!reviewed)next=addDays(it.date,1);
+      var mis=day.mistakes.reduce(function(a,g){return a+g.items.length},0);
+      h+='<div class="card"><div style="font-weight:600;font-size:16px">'+it.date+' · '+esc(it.title)+'</div>'+
+        '<div class="why" style="margin:4px 0">句型 '+day.patterns.length+' · 错题 '+mis+' · 中译英 '+day.translate.length+' · 选择 '+day.choice.length+' · 范文 '+day.essays.length+'</div>'+
+        '<div style="font-size:13px">复习记录：已复习 <b>'+reviewed+'</b>/'+items.length+' ｜ 会的 <b>'+passed+'</b> ｜ 已稳固(lv≥3) <b>'+lv3+'</b> ｜ 下次到期 <b>'+next+'</b></div>'+
+        '<button class="btn" data-open="'+it.date+'">打开这一天</button>'+
+        '</div>';
+    });
+    return h;
+  }
+
+  /* ---------- 当天内容各标签 ---------- */
   function renderPat(){
     return '<div class="banner">先看中文，在心里说出英文句型和例句，再点“显示”核对。</div>'+D.patterns.map(function(p,i){
       return '<div class="card pat"><div class="cn">'+(i+1)+'. '+esc(p.cn)+'</div>'+
@@ -185,15 +275,21 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
       return '<label class="chk"><input type="checkbox" data-ck="'+i+'" '+(ck[i]?'checked':'')+'><span>'+esc(c)+'</span></label>';
     }).join('');
   }
+
   function bind(){
     var v=$('view');
     v.onclick=function(e){
       var t=e.target;
-      if(t.dataset.tog){var box=v.querySelectorAll('[data-x="'+t.dataset.tog+'"]');var on=box.length&&!box[0].classList.contains('hide');[].forEach.call(box,function(b){b.classList.toggle('hide',on)});t.textContent=on?'显示英文':'隐藏';return}
+      if(t.dataset.srs){var k=t.dataset.srs, val=+t.dataset.v, s=srsAll(), r=s[k]||{lv:0}, td=todayStr();
+        if(val){var nl=(r.lv||0)+1; s[k]={lv:nl,last:td,due:addDays(td,SRS_INT[Math.min(nl-1,SRS_INT.length-1)])}}
+        else{s[k]={lv:0,last:td,due:addDays(td,1)}}
+        srsSave(s); render(); return}
+      if(t.dataset.open){setTab('pat'); load(t.dataset.open); [].forEach.call($('chips').children,function(c){c.classList.toggle('on',c.dataset.d===t.dataset.open)}); return}
+      if(t.dataset.tog){var box=v.querySelectorAll('[data-x="'+t.dataset.tog+'"]');var on=box.length&&!box[0].classList.contains('hide');[].forEach.call(box,function(b){b.classList.toggle('hide',on)});t.textContent=on?'隐藏':'显示';return}
       if(t.dataset.ans!==undefined){var el=$('ans'+t.dataset.ans);el.classList.toggle('show');t.textContent=el.classList.contains('show')?'隐藏答案':'看答案';return}
       if(t.dataset.mk!==undefined){var marks=store.get('trmark',{});marks[t.dataset.mk]=t.dataset.v;store.set('trmark',marks);render();return}
       if(t.dataset.ch!==undefined){var picked=store.get('ch',{});picked[t.dataset.ch]=+t.dataset.o;store.set('ch',picked);render();return}
-      if(t.dataset.cn){var box=t.nextElementSibling;box.classList.toggle('show');t.textContent=box.classList.contains('show')?'隐藏中文':'显示中文';return}
+      if(t.dataset.cn){var cbox=t.nextElementSibling;cbox.classList.toggle('show');t.textContent=cbox.classList.contains('show')?'隐藏中文':'显示中文';return}
     };
     v.oninput=function(e){
       if(e.target.dataset.tr!==undefined)store.set('tr'+e.target.dataset.tr,e.target.value);
