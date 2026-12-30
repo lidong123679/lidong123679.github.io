@@ -1,0 +1,2 @@
+- `arduino/data/day-d3.js` —— Day 3 步进电机（19 题）
+- 2026-12-30 新增 Day 3 步进电机（NEMA17 + A4988）题库 19 题（`day-d3.js`）
