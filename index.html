@@ -32,6 +32,7 @@ h1 small{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
 .pat .eg b{color:var(--ink);font-weight:500}
 .btn{display:inline-block;border:1px solid var(--line);background:#fff;color:var(--pine);border-radius:8px;padding:4px 11px;font-size:13px;cursor:pointer;margin-top:6px}
 .btn.solid{background:var(--pine);border-color:var(--pine);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
 .hide{display:none}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -66,6 +67,8 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
 .pbar i{display:block;height:100%;background:var(--pine);border-radius:999px}
 .say{border:1px solid #cfe7dc;background:#fff;color:var(--pine);border-radius:8px;padding:1px 9px;font-size:12.5px;cursor:pointer;margin-left:6px;vertical-align:middle}
 .autock{font-size:13px;margin-top:6px}
+.sptarget{font-size:19px;letter-spacing:.3px;margin:10px 0 6px;word-break:break-word;font-family:Consolas,Menlo,monospace;line-height:1.5}
+.spinput{width:100%;font-size:17px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfb}
 </style>
 </head>
 <body>
@@ -82,6 +85,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   <button class="tab" data-t="pat">句型</button>
   <button class="tab" data-t="mis">错题</button>
   <button class="tab" data-t="tr">中译英</button>
+  <button class="tab" data-t="sp">✍️ 拼写</button>
   <button class="tab" data-t="ch">选择</button>
   <button class="tab" data-t="es">范文</button>
   <button class="tab" data-t="ck">清单</button>
@@ -188,11 +192,13 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     if(curTab==='pat')h=renderPat();
     else if(curTab==='mis')h=renderMis();
     else if(curTab==='tr')h=renderTr();
+    else if(curTab==='sp')h=renderSp();
     else if(curTab==='ch')h=renderCh();
     else if(curTab==='es')h=renderEs();
     else h=renderCk();
     $('view').innerHTML=h;
     bind();
+    if(curTab==='sp')drawSp();
   }
 
   /* ---------- 遗忘曲线复习 ---------- */
@@ -288,6 +294,37 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     });
     return h;
   }
+  function spIdx(n){var list=(D&&D.translate)||[];var i=store.get('spi',0);if(i<0)i=0;if(i>n-1)i=n-1;return i}
+  function renderSp(){
+    var list=D.translate||[];
+    if(!list.length)return '<div class="card">今天没有拼写练习。</div>';
+    var i=spIdx(list.length), t=list[i], sp=store.get('sp',{}), done=0;
+    Object.keys(sp).forEach(function(k){if(sp[k]===1)done++});
+    return '<div class="banner">✍️ <b>跟打拼写</b>（借鉴 GitHub 开源项目 TypeWords 的思路）：看中文、听发音，把整句英文敲出来。字母会实时变绿/变红，错一个就红一个；练熟为止。已完成 <b>'+done+'</b>/'+list.length+' 句。</div>'+
+      '<div class="card"><div class="srcd">第 '+(i+1)+' / '+list.length+' 句</div>'+
+      '<div style="font-weight:600;font-size:16px;margin:4px 0">'+esc(t.cn)+'</div>'+
+      sayBtn(t.en,'🔊 听发音')+
+      '<div class="sptarget" id="sptarget"></div>'+
+      '<input class="spinput" id="spin" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="在这里敲英文整句…">'+
+      '<div id="spst" style="font-size:13px;margin-top:6px"></div>'+
+      '<div style="margin-top:8px"><button class="btn" data-sp="prev"'+(i===0?' disabled':'')+'>⬅ 上一句</button> <button class="btn solid" data-sp="next"'+(i===list.length-1?' disabled':'')+'>下一句 ➡</button> <button class="btn" data-sp="clear">清空重写</button></div></div>';
+  }
+  function drawSp(){
+    if(!D||!D.translate||!D.translate.length)return;
+    var el=$('sptarget'), inp=$('spin'); if(!el||!inp)return;
+    var i=spIdx(D.translate.length), t=D.translate[i].en, u=inp.value||'', h='';
+    for(var k=0;k<t.length;k++){
+      var ch=esc(t[k]);
+      if(k<u.length){h+='<span style="color:'+(u[k].toLowerCase()===t[k].toLowerCase()?'var(--ok)':'var(--red)')+'">'+ch+'</span>'}
+      else h+='<span style="color:#b9c6c0">'+ch+'</span>';
+    }
+    if(u.length>t.length)h+='<span style="color:var(--red)">'+esc(u.slice(t.length))+'</span>';
+    el.innerHTML=h;
+    var st=$('spst'), ok=norm(u)!==''&&norm(u)===norm(t);
+    if(!u){st.innerHTML='<span class="why">照着上面敲一遍，不要看上方灰色答案——先听发音，想不起来再瞄一眼。</span>'}
+    else if(ok){st.innerHTML='<span class="right">✅ 完全正确！点「下一句」继续。</span>';var sp=store.get('sp',{});if(sp[i]!==1){sp[i]=1;store.set('sp',sp)}}
+    else{st.innerHTML='<span class="why">还有字母不对（红色），继续敲…</span>'}
+  }
   function renderCh(){
     var picked=store.get('ch',{});
     var ok=0,n=0;
@@ -329,6 +366,11 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
       if(t.dataset.say){speak(t.dataset.say);return}
       if(t.dataset.bk==='exp'){exportData();return}
       if(t.dataset.bk==='imp'){$('impfile').click();return}
+      if(t.dataset.sp){var act=t.dataset.sp, list=(D&&D.translate)||[]; if(!list.length)return; var i=spIdx(list.length);
+        if(act==='prev'&&i>0){store.set('spi',i-1);render();return}
+        if(act==='next'&&i<list.length-1){store.set('spi',i+1);render();return}
+        if(act==='clear'){var inp=$('spin');if(inp){inp.value='';inp.focus();drawSp()}return}
+        return}
       if(t.dataset.srs){var k=t.dataset.srs, val=+t.dataset.v, s=srsAll(), r=s[k]||{lv:0}, td=todayStr();
         if(val){var nl=(r.lv||0)+1; s[k]={lv:nl,last:td,due:addDays(td,SRS_INT[Math.min(nl-1,SRS_INT.length-1)])}}
         else{s[k]={lv:0,last:td,due:addDays(td,1)}}
@@ -343,6 +385,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
       if(t.dataset.cn){var cbox=t.nextElementSibling;cbox.classList.toggle('show');t.textContent=cbox.classList.contains('show')?'隐藏中文':'显示中文';return}
     };
     v.oninput=function(e){
+      if(e.target.id==='spin'){drawSp();return}
       if(e.target.dataset.tr!==undefined)store.set('tr'+e.target.dataset.tr,e.target.value);
       if(e.target.dataset.ck!==undefined){var ck=store.get('ck',{});ck[e.target.dataset.ck]=e.target.checked;store.set('ck',ck)}
     };
