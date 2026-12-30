@@ -49,6 +49,19 @@ textarea.ta{width:100%;min-height:64px;border:1px solid var(--line);border-radiu
 .ansbox{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
 .banner{background:var(--soft);border:1px solid #c9d9f8;border-radius:10px;padding:9px 13px;font-size:13.5px;color:#1c3f8f;margin-bottom:12px}
 .banner.amber{background:var(--amberbg);border-color:#f0d28b;color:var(--amber)}
+.streak{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 13px;font-size:13px;color:var(--mid);margin:0 0 10px}
+.streak b{color:#c2410c;font-size:15px}
+.heat{display:flex;gap:5px;margin:10px 0 8px;overflow-x:auto;padding-bottom:2px}
+.hcol{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:22px}
+.hcell{width:22px;height:22px;border-radius:6px;font-size:11px;line-height:22px;text-align:center;color:#fff;font-weight:600}
+.hdate{font-size:10.5px;color:var(--mut)}
+.hcol.now .hdate{color:var(--amber);font-weight:700}
+.lv0{background:#e6edf5}
+.lv1{background:#9fd0b5}
+.lv2{background:#3fa373}
+.lv3{background:#0a7a45}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--mut)}
+.legend .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--mut);font-weight:500;font-size:12.5px;white-space:nowrap}
@@ -64,12 +77,14 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   <div class="links"><a href="https://github.com/lidong123679/lidong123679.github.io/tree/main/arduino" target="_blank">GitHub</a></div>
 </header>
 <div class="note" id="note">按天刷题 · 艾宾浩斯复习表 · 错题本（进度存在本机手机里）</div>
+<div class="streak" id="streak"></div>
 <div class="chips" id="chips"></div>
 <div class="stats" id="stats"></div>
 <div class="tabs" id="tabs">
   <button class="tab on" data-t="quiz">题库练习</button>
   <button class="tab" data-t="plan">艾宾浩斯复习表</button>
   <button class="tab" data-t="wrong">错题本</button>
+  <button class="tab" data-t="log">打卡记录</button>
 </div>
 <div id="view"></div>
 <footer>单选题 · 填空/判断题 · 读代码写结果 · 编程题 ｜ 数据随每天课后提交同步</footer>
@@ -94,6 +109,32 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
   function addDays(str,n){var p=str.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
   function md(s){return s.slice(5)}
+  function getLog(){return store('log',{})}
+  function dayCount(e){return e&&e.ids?Object.keys(e.ids).length:0}
+  function markToday(qid,ok){
+    var log=getLog(); var t=todayStr(); var e=log[t]||{ids:{},ok:{}};
+    e.ids[qid]=1; if(ok) e.ok[qid]=1;
+    log[t]=e; save('log',log);
+  }
+  function streakOf(log){
+    var n=0; var d=new Date(); var t=todayStr();
+    if(dayCount(log[t])===0){ d=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1) }
+    else { d=new Date(d.getFullYear(),d.getMonth(),d.getDate()) }
+    while(true){
+      var s=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+      if(dayCount(log[s])>0){ n++; d=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1) } else break;
+    }
+    return n;
+  }
+  function computeBest(log){
+    var ds=Object.keys(log).filter(function(k){return dayCount(log[k])>0}).sort();
+    var best=0,cur=0,prev=null;
+    ds.forEach(function(k){
+      if(prev && addDays(prev,1)===k) cur++; else cur=1;
+      if(cur>best) best=cur; prev=k;
+    });
+    return best;
+  }
 
   function loadAll(cb){
     var todo=idx.filter(function(d){return !DAYS[d.id]});
@@ -146,11 +187,11 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
         var q=findQ(t.dataset.pick); if(!q) return;
         var j=+t.dataset.i; var ans=ansOf(q);
         st[q.id]={s:(j===ans?'ok':'no'),pick:j};
-        setState(st); render(); return;
+        setState(st); markToday(q.id, j===ans); render(); return;
       }
       if(t.dataset.reveal){ revealed[t.dataset.reveal]=true; render(); return; }
       if(t.dataset.self){
-        var id=t.dataset.self; var r=st[id]||{}; r.s=t.dataset.v; st[id]=r; setState(st); render(); return;
+        var id=t.dataset.self; var r=st[id]||{}; r.s=t.dataset.v; st[id]=r; setState(st); markToday(id, t.dataset.v==='ok'); render(); return;
       }
       if(t.dataset.retry){
         var id2=t.dataset.retry; delete st[id2]; setState(st); delete revealed[id2]; render(); return;
@@ -166,9 +207,44 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   }
 
   function render(){
+    updateStreak();
     if(curTab==='quiz') renderQuiz();
     else if(curTab==='plan') renderPlan();
+    else if(curTab==='log') renderLog();
     else renderWrong();
+  }
+
+  function updateStreak(){
+    var log=getLog();
+    $('streak').innerHTML='🔥 连续打卡 <b>'+streakOf(log)+'</b> 天　·　今天已练 <b>'+dayCount(log[todayStr()])+'</b> 题';
+  }
+
+  function renderLog(){
+    var log=getLog();
+    var streak=streakOf(log), best=computeBest(log);
+    var days=Object.keys(log).filter(function(k){return dayCount(log[k])>0}).length;
+    var totalQ=0,totalOk=0;
+    Object.keys(log).forEach(function(k){ totalQ+=dayCount(log[k]); totalOk+=Object.keys(log[k].ok||{}).length; });
+    $('stats').innerHTML='<span class="stat">🔥 连续打卡 <b>'+streak+'</b> 天</span><span class="stat">最长连续 <b>'+best+'</b> 天</span><span class="stat">累计打卡 <b>'+days+'</b> 天</span><span class="stat">累计练题 <b>'+totalQ+'</b></span>';
+    var today=todayStr();
+    var h='<div class="banner">在【题库练习】里点过任意一题（或点过一次 ✅/❌ 自评）就算打卡一天。每天学新课前先来刷几题，连续打卡越久越不容易忘～</div>';
+    h+='<div class="card"><b>最近 14 天</b><div class="heat">';
+    for(var i=13;i>=0;i--){
+      var ds=addDays(today,-i); var n=dayCount(log[ds]);
+      var lv=n===0?0:(n<5?1:(n<12?2:3));
+      h+='<div class="hcol'+(ds===today?' now':'')+'"><div class="hcell lv'+lv+'">'+(n||'')+'</div><div class="hdate">'+ds.slice(5).replace('-','/')+'</div></div>';
+    }
+    h+='</div><div class="legend"><span><i class="dot lv0"></i>没练</span><span><i class="dot lv1"></i>1~4 题</span><span><i class="dot lv2"></i>5~11 题</span><span><i class="dot lv3"></i>12 题以上</span></div></div>';
+    var ks=Object.keys(log).filter(function(k){return dayCount(log[k])>0}).sort().reverse();
+    h+='<div class="card"><b>全部打卡记录</b>';
+    if(!ks.length) h+='<div class="exp">还没有记录，去刷题就开始打卡啦。</div>';
+    else {
+      h+='<table><tr><th>日期</th><th>练了</th><th>答对</th><th>正确率</th></tr>';
+      ks.forEach(function(k){ var n=dayCount(log[k]), o=Object.keys(log[k].ok||{}).length; h+='<tr><td>'+k+'</td><td>'+n+' 题</td><td>'+o+' 题</td><td>'+(n?Math.round(o/n*100):0)+'%</td></tr>'; });
+      h+='</table>';
+    }
+    h+='</div>';
+    $('view').innerHTML=h;
   }
 
   function renderQuiz(){
