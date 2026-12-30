@@ -87,6 +87,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   <button class="tab" data-t="tr">中译英</button>
   <button class="tab" data-t="sp">✍️ 拼写</button>
   <button class="tab" data-t="ch">选择</button>
+  <button class="tab" data-t="wrg">📕 错题本</button>
   <button class="tab" data-t="es">范文</button>
   <button class="tab" data-t="ck">清单</button>
   <button class="tab" data-t="arc">📁 留档</button>
@@ -110,6 +111,10 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   function addDays(ds,n){var p=ds.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
   function srsAll(){try{return JSON.parse(localStorage.getItem('cet4:srs')||'{}')}catch(e){return {}}}
   function srsSave(o){try{localStorage.setItem('cet4:srs',JSON.stringify(o))}catch(e){}}
+  function wrongAll(){try{return JSON.parse(localStorage.getItem('cet4:wrong')||'{}')}catch(e){return {}}}
+  function wrongSave(o){try{localStorage.setItem('cet4:wrong',JSON.stringify(o))}catch(e){}}
+  function wrongAdd(item){if(!item||!item.key)return;var w=wrongAll();if(!w[item.key])w[item.key]=item;wrongSave(w)}
+  function wrongDel(key){var w=wrongAll();if(w[key]){delete w[key];wrongSave(w)}}
   function speak(txt){
     if(!('speechSynthesis' in window)){alert('这个浏览器不支持朗读，换 Chrome / Edge / Safari 试试');return}
     try{window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(String(txt));u.lang='en-US';u.rate=0.88;window.speechSynthesis.speak(u)}catch(e){}
@@ -186,6 +191,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   function render(){
     if(curTab==='srs'){ $('stats').innerHTML=''; $('view').innerHTML=renderSrs(); bind(); return }
     if(curTab==='arc'){ $('stats').innerHTML=''; $('view').innerHTML=renderArc(); bind(); return }
+    if(curTab==='wrg'){ $('stats').innerHTML=''; $('view').innerHTML=renderWrong(); bind(); return }
     if(!D)return;
     $('stats').innerHTML='<span class="stat">句型<b>'+D.patterns.length+'</b></span><span class="stat">错题<b>'+D.mistakes.reduce(function(a,g){return a+g.items.length},0)+'</b></span><span class="stat">中译英<b>'+D.translate.length+'</b></span><span class="stat">选择<b>'+D.choice.length+'</b></span>';
     var h='';
@@ -242,6 +248,30 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     return h;
   }
 
+  /* ---------- 错题本（借鉴 CET4-Prep1：做错的自动收录，重做会了自动移出） ---------- */
+  function resolveWrong(k){
+    var w=wrongAll()[k];
+    if(w&&w.prompt)return {key:k,type:w.type||'选择',prompt:w.prompt,answer:w.answer,extra:w.extra||''};
+    var m=/^(\d{4}-\d{2}-\d{2})\|/.exec(k); if(!m)return null;
+    var arr=dayItems(m[1]); for(var i=0;i<arr.length;i++){if(arr[i].key===k)return arr[i]}
+    return null;
+  }
+  function renderWrong(){
+    var w=wrongAll(), keys=Object.keys(w), items=[];
+    keys.forEach(function(k){var it=resolveWrong(k);if(it)items.push(it)});
+    var h='<div class="banner">📕 <b>错题本</b>（借鉴 GitHub 开源项目 CET4-Prep1）：复习答「❌ 不会」、中译英自评「❌ 不会」、选择题选错，都会自动收进这里；重做会了会自动移出。当前共 <b>'+items.length+'</b> 题。</div>';
+    if(!items.length)return h+'<div class="card">🎉 现在没有错题，继续保持！</div>';
+    items.forEach(function(x){
+      h+='<div class="card"><div><span class="badge">'+x.type+'</span>'+(x.date?'<span class="srcd">学于 '+x.date.slice(5)+'</span>':'')+'</div>'+
+        '<div style="font-weight:600;margin:4px 0">'+esc(x.prompt)+'</div>'+
+        '<button class="btn" data-tog="w-'+esc(x.key)+'">看答案</button>'+
+        '<div class="hide" data-x="w-'+esc(x.key)+'"><div class="right" style="margin-top:4px">✅ '+esc(x.answer)+'</div>'+(x.extra?'<div class="why">'+esc(x.extra)+'</div>':'')+
+        '<div style="margin-top:4px">'+sayBtn(x.answer)+'</div>'+
+        '<div style="margin-top:6px"><span class="mark ok" data-wdel="'+esc(x.key)+'">✅ 我已会，移出</span></div></div></div>';
+    });
+    return h;
+  }
+
   /* ---------- 每日留档 ---------- */
   function renderArc(){
     var today=todayStr(), srs=srsAll(), idx=window.REVIEW_INDEX||[];
@@ -294,7 +324,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     });
     return h;
   }
-  function spIdx(n){var list=(D&&D.translate)||[];var i=store.get('spi',0);if(i<0)i=0;if(i>n-1)i=n-1;return i}
+  function spIdx(n){var i=store.get('spi',0);if(i<0)i=0;if(i>n-1)i=n-1;return i}
   function renderSp(){
     var list=D.translate||[];
     if(!list.length)return '<div class="card">今天没有拼写练习。</div>';
@@ -321,7 +351,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     if(u.length>t.length)h+='<span style="color:var(--red)">'+esc(u.slice(t.length))+'</span>';
     el.innerHTML=h;
     var st=$('spst'), ok=norm(u)!==''&&norm(u)===norm(t);
-    if(!u){st.innerHTML='<span class="why">照着上面敲一遍，不要看上方灰色答案——先听发音，想不起来再瞄一眼。</span>'}
+    if(!u){st.innerHTML='<span class="why">照上面敲一遍；先听发音，想不起来再瞄一眼灰色字。</span>'}
     else if(ok){st.innerHTML='<span class="right">✅ 完全正确！点「下一句」继续。</span>';var sp=store.get('sp',{});if(sp[i]!==1){sp[i]=1;store.set('sp',sp)}}
     else{st.innerHTML='<span class="why">还有字母不对（红色），继续敲…</span>'}
   }
@@ -329,7 +359,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     var picked=store.get('ch',{});
     var ok=0,n=0;
     D.choice.forEach(function(c,i){if(picked[i]!==undefined){n++;if(picked[i]===c.answer)ok++}});
-    var h='<div class="banner">点选项立刻判分。已做 '+n+'/'+D.choice.length+'，答对 '+ok+' 题。</div>';
+    var h='<div class="banner">点选项立刻判分。已做 '+n+'/'+D.choice.length+'，答对 '+ok+' 题。选错的题会自动进「📕 错题本」。</div>';
     D.choice.forEach(function(c,i){
       var p=picked[i];
       h+='<div class="card"><div style="font-weight:600;margin-bottom:4px">'+(i+1)+'. '+esc(c.q)+'</div>';
@@ -366,22 +396,27 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
       if(t.dataset.say){speak(t.dataset.say);return}
       if(t.dataset.bk==='exp'){exportData();return}
       if(t.dataset.bk==='imp'){$('impfile').click();return}
+      if(t.dataset.wdel){wrongDel(t.dataset.wdel);render();return}
       if(t.dataset.sp){var act=t.dataset.sp, list=(D&&D.translate)||[]; if(!list.length)return; var i=spIdx(list.length);
         if(act==='prev'&&i>0){store.set('spi',i-1);render();return}
         if(act==='next'&&i<list.length-1){store.set('spi',i+1);render();return}
         if(act==='clear'){var inp=$('spin');if(inp){inp.value='';inp.focus();drawSp()}return}
         return}
       if(t.dataset.srs){var k=t.dataset.srs, val=+t.dataset.v, s=srsAll(), r=s[k]||{lv:0}, td=todayStr();
-        if(val){var nl=(r.lv||0)+1; s[k]={lv:nl,last:td,due:addDays(td,SRS_INT[Math.min(nl-1,SRS_INT.length-1)])}}
-        else{s[k]={lv:0,last:td,due:addDays(td,1)}}
+        if(val){var nl=(r.lv||0)+1; s[k]={lv:nl,last:td,due:addDays(td,SRS_INT[Math.min(nl-1,SRS_INT.length-1)])}; wrongDel(k)}
+        else{s[k]={lv:0,last:td,due:addDays(td,1)}; wrongAdd({key:k})}
         srsSave(s); render(); return}
       if(t.dataset.open){setTab('pat'); load(t.dataset.open); [].forEach.call($('chips').children,function(c){c.classList.toggle('on',c.dataset.d===t.dataset.open)}); return}
       if(t.dataset.tog){var box=v.querySelectorAll('[data-x="'+t.dataset.tog+'"]');var on=box.length&&!box[0].classList.contains('hide');[].forEach.call(box,function(b){b.classList.toggle('hide',on)});t.textContent=on?'隐藏':'显示';return}
       if(t.dataset.ans!==undefined){var el=$('ans'+t.dataset.ans);el.classList.toggle('show');t.textContent=el.classList.contains('show')?'隐藏答案':'看答案';
         if(el.classList.contains('show')){var ta=v.querySelector('textarea[data-tr="'+t.dataset.ans+'"]');var cb=$('autock'+t.dataset.ans);if(cb)cb.innerHTML=diffCheck(ta?ta.value:'',D.translate[+t.dataset.ans].en)}
         return}
-      if(t.dataset.mk!==undefined){var marks=store.get('trmark',{});marks[t.dataset.mk]=t.dataset.v;store.set('trmark',marks);render();return}
-      if(t.dataset.ch!==undefined){var picked=store.get('ch',{});picked[t.dataset.ch]=+t.dataset.o;store.set('ch',picked);render();return}
+      if(t.dataset.mk!==undefined){var marks=store.get('trmark',{});marks[t.dataset.mk]=t.dataset.v;store.set('trmark',marks);
+        if(t.dataset.v==='ok')wrongDel(date+'|tr|'+t.dataset.mk); else wrongAdd({key:date+'|tr|'+t.dataset.mk});
+        render();return}
+      if(t.dataset.ch!==undefined){var picked=store.get('ch',{}), ci=+t.dataset.ch, oi=+t.dataset.o; picked[ci]=oi;store.set('ch',picked);
+        var cc=D.choice[ci]; if(oi!==cc.answer)wrongAdd({key:date+'|ch|'+ci,type:'选择',prompt:cc.q,answer:cc.options[cc.answer],extra:cc.explain});
+        render();return}
       if(t.dataset.cn){var cbox=t.nextElementSibling;cbox.classList.toggle('show');t.textContent=cbox.classList.contains('show')?'隐藏中文':'显示中文';return}
     };
     v.oninput=function(e){
