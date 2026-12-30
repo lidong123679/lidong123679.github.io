@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Arduino · 每日复习站</title>
+<style>
+:root{--paper:#f2f6fb;--card:#fff;--ink:#12243a;--mid:#4a5e74;--mut:#6c7f93;--line:#d9e3ee;--main:#1f4fd8;--soft:#e7eefc;--ok:#0a7a45;--okbg:#e9faf1;--red:#c0261b;--redbg:#fdf0ee;--amber:#8a5300;--amberbg:#fff4d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+a{color:var(--main)}
+.wrap{max-width:860px;margin:0 auto;padding:18px 14px 60px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
+h1{font-size:21px;margin:0;letter-spacing:.5px}
+h1 small{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
+.links{font-size:13px;display:flex;gap:12px}
+.note{color:var(--mid);font-size:13px;margin:6px 0 12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;font-size:13.5px;color:var(--mid);cursor:pointer}
+.chip.on{background:var(--main);border-color:var(--main);color:#fff}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;color:var(--mid)}
+.stat b{color:var(--ink);font-size:15px;margin-left:3px}
+.tabs{position:sticky;top:0;z-index:5;background:rgba(242,246,251,.96);backdrop-filter:blur(4px);display:flex;gap:4px;padding:8px 0;border-bottom:1px solid var(--line);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tab{white-space:nowrap;border:0;background:none;padding:7px 12px;border-radius:8px;font-size:14px;color:var(--mid);cursor:pointer}
+.tab.on{background:var(--soft);color:var(--main);font-weight:600}
+#view{padding-top:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin:0 0 11px}
+.qhead{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.badge{font-size:11.5px;background:var(--soft);color:var(--main);border-radius:6px;padding:1px 7px;font-weight:600}
+.tag{font-size:11.5px;background:#eef2f7;color:var(--mid);border-radius:6px;padding:1px 7px}
+.src{font-size:11.5px;color:var(--mut);margin-left:auto}
+.qtext{font-weight:600;margin-bottom:4px;white-space:pre-wrap}
+.opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;margin:6px 0;cursor:pointer;font:inherit;color:inherit}
+.opt.right{background:var(--okbg);border-color:#9fdcb9}
+.opt.wrong{background:var(--redbg);border-color:#f1b3ab}
+.opt:disabled{cursor:default}
+.exp{font-size:13px;color:var(--mid);margin-top:5px}
+.ok{color:var(--ok);font-weight:600}
+.no{color:var(--red);font-weight:600}
+pre.code{background:#0f1e33;color:#dbe7f7;border-radius:8px;padding:10px 12px;font:13px/1.55 Consolas,"Courier New",monospace;overflow-x:auto;margin:8px 0}
+textarea.ta{width:100%;min-height:64px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;resize:vertical;background:#fbfdff;color:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.btn{display:inline-block;border:1px solid var(--line);background:#fff;color:var(--main);border-radius:8px;padding:5px 12px;font-size:13px;cursor:pointer}
+.btn.solid{background:var(--main);border-color:var(--main);color:#fff}
+.btn.okb{background:var(--okbg);border-color:#9fdcb9;color:var(--ok)}
+.btn.nob{background:var(--redbg);border-color:#f1b3ab;color:var(--red)}
+.ansbox{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.banner{background:var(--soft);border:1px solid #c9d9f8;border-radius:10px;padding:9px 13px;font-size:13.5px;color:#1c3f8f;margin-bottom:12px}
+.banner.amber{background:var(--amberbg);border-color:#f0d28b;color:var(--amber)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:12.5px;white-space:nowrap}
+td.today{background:var(--amberbg);color:var(--amber);font-weight:700}
+td.past{color:var(--mut)}
+footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Arduino · 每日复习站<small>每天课后自动同步</small></h1>
+  <div class="links"><a href="https://github.com/lidong123679/lidong123679.github.io/tree/main/arduino" target="_blank">GitHub</a></div>
+</header>
+<div class="note" id="note">按天刷题 · 艾宾浩斯复习表 · 错题本（进度存在本机手机里）</div>
+<div class="chips" id="chips"></div>
+<div class="stats" id="stats"></div>
+<div class="tabs" id="tabs">
+  <button class="tab on" data-t="quiz">题库练习</button>
+  <button class="tab" data-t="plan">艾宾浩斯复习表</button>
+  <button class="tab" data-t="wrong">错题本</button>
+</div>
+<div id="view"></div>
+<footer>单选题 · 填空/判断题 · 读代码写结果 · 编程题 ｜ 数据随每天课后提交同步</footer>
+</div>
+<script src="data/index.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var idx=window.ARDUINO_INDEX||[];
+  var DAYS=window.ARDUINO_DAYS=window.ARDUINO_DAYS||{};
+  var curDay=idx.length?idx[0].id:null;
+  var curTab='quiz';
+  var revealed={};
+  var TYPE_NAME={choice:'单选',judge:'判断',fill:'填空',code:'读代码',coding:'编程'};
+
+  function pad(n){return (n<10?'0':'')+n}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function store(k,d){try{var v=localStorage.getItem('arduino-rev:'+k);return v===null?d:JSON.parse(v)}catch(e){return d}}
+  function save(k,v){try{localStorage.setItem('arduino-rev:'+k,JSON.stringify(v))}catch(e){}}
+  function getState(){return store('state',{})}
+  function setState(s){save('state',s)}
+  function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function addDays(str,n){var p=str.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function md(s){return s.slice(5)}
+
+  function loadAll(cb){
+    var todo=idx.filter(function(d){return !DAYS[d.id]});
+    if(!todo.length){cb();return}
+    var d=todo[0];
+    var s=document.createElement('script');
+    s.src='data/day-'+d.id+'.js';
+    s.onload=function(){loadAll(cb)};
+    s.onerror=function(){DAYS[d.id]={id:d.id,day:d.day,date:d.date,title:d.title,note:'',questions:[]};loadAll(cb)};
+    document.head.appendChild(s);
+  }
+  function findQ(id){
+    var ks=Object.keys(DAYS);
+    for(var i=0;i<ks.length;i++){
+      var qs=(DAYS[ks[i]].questions||[]);
+      for(var j=0;j<qs.length;j++){ if(qs[j].id===id) return qs[j]; }
+    }
+    return null;
+  }
+  function optsOf(q){ return q.type==='choice'?q.options:(q.type==='judge'?['✅ 对','❌ 错']:null); }
+  function ansOf(q){ return q.type==='choice'?q.answer:(q.answer?0:1); }
+
+  function syncTabs(){[].forEach.call($('tabs').children,function(c){c.classList.toggle('on',c.dataset.t===curTab)})}
+
+  function init(){
+    if(!idx.length){$('view').innerHTML='<div class="card">题库还没同步，等下课后再来。</div>';return}
+    $('chips').innerHTML=idx.map(function(d){return '<button class="chip'+(d.id===curDay?' on':'')+'" data-d="'+d.id+'">'+esc(d.day)+' · '+esc(d.title)+'</button>'}).join('');
+    $('chips').onclick=function(e){
+      var b=e.target.closest('.chip'); if(!b) return;
+      curDay=b.dataset.d;
+      [].forEach.call(this.children,function(c){c.classList.toggle('on',c===b)});
+      if(curTab!=='quiz'){curTab='quiz';syncTabs()}
+      render();
+    };
+    $('tabs').onclick=function(e){
+      var b=e.target.closest('.tab'); if(!b) return;
+      curTab=b.dataset.t; syncTabs(); render();
+    };
+    var v=$('view');
+    v.onclick=function(e){
+      var t=e.target.closest('[data-pick],[data-reveal],[data-self],[data-retry],[data-goto]');
+      if(!t) return;
+      if(t.dataset.goto){
+        curDay=t.dataset.goto; curTab='quiz'; syncTabs();
+        [].forEach.call($('chips').children,function(c){c.classList.toggle('on',c.dataset.d===curDay)});
+        render(); return;
+      }
+      var st=getState();
+      if(t.dataset.pick){
+        var q=findQ(t.dataset.pick); if(!q) return;
+        var j=+t.dataset.i; var ans=ansOf(q);
+        st[q.id]={s:(j===ans?'ok':'no'),pick:j};
+        setState(st); render(); return;
+      }
+      if(t.dataset.reveal){ revealed[t.dataset.reveal]=true; render(); return; }
+      if(t.dataset.self){
+        var id=t.dataset.self; var r=st[id]||{}; r.s=t.dataset.v; st[id]=r; setState(st); render(); return;
+      }
+      if(t.dataset.retry){
+        var id2=t.dataset.retry; delete st[id2]; setState(st); delete revealed[id2]; render(); return;
+      }
+    };
+    v.oninput=function(e){
+      if(e.target.dataset.txt){
+        var st=getState(); var id=e.target.dataset.txt; var r=st[id]||{};
+        r.txt=e.target.value; st[id]=r; setState(st);
+      }
+    };
+    loadAll(function(){render()});
+  }
+
+  function render(){
+    if(curTab==='quiz') renderQuiz();
+    else if(curTab==='plan') renderPlan();
+    else renderWrong();
+  }
+
+  function renderQuiz(){
+    var D=DAYS[curDay];
+    if(!D){ $('view').innerHTML='<div class="card">数据还没同步，稍后再来。</div>'; return; }
+    var st=getState(); var qs=D.questions||[];
+    var done=0,ok=0;
+    qs.forEach(function(q){var r=st[q.id]; if(r&&r.s){done++; if(r.s==='ok') ok++}});
+    $('stats').innerHTML='<span class="stat">'+esc(D.day)+' 共 <b>'+qs.length+'</b> 题</span><span class="stat">已做 <b>'+done+'</b></span><span class="stat">正确 <b>'+ok+'</b></span>';
+    var h='<div class="banner"><b>'+esc(D.day)+' · '+esc(D.title)+'</b>'+(D.note?' — '+esc(D.note):'')+'<br>单选题点选项立刻判分；填空 / 读代码 / 编程题先自己做，再点“对答案”，对照后点 ✅/❌ 自评。</div>';
+    qs.forEach(function(q,i){ h+=qCard(q,i,st[q.id]||{}) });
+    $('view').innerHTML=h;
+  }
+
+  function qCard(q,i,r){
+    var h='<div class="card">';
+    h+='<div class="qhead"><span class="badge">'+TYPE_NAME[q.type]+'</span>'+(q.tag?'<span class="tag">'+esc(q.tag)+'</span>':'')+(q.src?'<span class="src">'+esc(q.src)+'</span>':'')+'</div>';
+    h+='<div class="qtext">'+(i+1)+'. '+esc(q.q)+'</div>';
+    if(q.code) h+='<pre class="code">'+esc(q.code)+'</pre>';
+    if(q.type==='choice'||q.type==='judge'){
+      var opts=optsOf(q), ans=ansOf(q), pk=r.pick;
+      opts.forEach(function(o,j){
+        var cls='opt';
+        if(pk!==undefined){ if(j===ans) cls+=' right'; else if(j===pk) cls+=' wrong'; }
+        h+='<button class="'+cls+'" data-pick="'+q.id+'" data-i="'+j+'"'+(pk!==undefined?' disabled':'')+'>'+esc(o)+'</button>';
+      });
+      if(pk!==undefined){
+        h+='<div class="exp">'+(pk===ans?'<span class="ok">✅ 答对了。</span>':'<span class="no">❌ 正确答案：'+esc(opts[ans])+'。</span>')+(q.explain?' '+esc(q.explain):'')+'</div>';
+        h+='<div class="row"><button class="btn" data-retry="'+q.id+'">重做</button></div>';
+      }
+    } else {
+      var ph=q.type==='coding'?'在这里写你的代码…':(q.type==='code'?'写下你的答案…':'把你的答案写在这里…');
+      h+='<textarea class="ta" data-txt="'+q.id+'" placeholder="'+ph+'">'+esc(r.txt||'')+'</textarea>';
+      if(revealed[q.id]||r.s){
+        h+='<div class="ansbox">';
+        if(q.type==='coding') h+='<div><b>参考答案：</b></div><pre class="code">'+esc(q.solution||'')+'</pre>';
+        else h+='<div><b>参考答案：</b>'+esc(q.answer||'')+'</div>';
+        if(q.explain) h+='<div class="exp">'+esc(q.explain)+'</div>';
+        if(!r.s){
+          h+='<div class="row"><span style="font-size:13px;color:var(--mut)">对照完，自己评：</span><button class="btn okb" data-self="'+q.id+'" data-v="ok">✅ 我会</button><button class="btn nob" data-self="'+q.id+'" data-v="no">❌ 不会（进错题本）</button></div>';
+        } else {
+          h+='<div class="row">'+(r.s==='ok'?'<span class="ok">已自评：会</span>':'<span class="no">已自评：不会</span>')+'<button class="btn" data-retry="'+q.id+'">重做</button></div>';
+        }
+        h+='</div>';
+      } else {
+        h+='<div class="row"><button class="btn solid" data-reveal="'+q.id+'">对答案</button></div>';
+      }
+    }
+    return h+'</div>';
+  }
+
+  var OFFS=[{n:0,label:'当天'},{n:1,label:'+1 天'},{n:2,label:'+2 天'},{n:4,label:'+4 天'},{n:7,label:'+7 天'},{n:15,label:'+15 天'}];
+  function renderPlan(){
+    var today=todayStr();
+    $('stats').innerHTML='';
+    var h='<div class="banner"><b>艾宾浩斯复习法</b>：学完当天、第 1 天、第 2 天、第 4 天、第 7 天、第 15 天各复习一次。<br>每次复习 = 打开【题库练习】→ 选对应那一天 → 把题重做一遍（做错的会进错题本）。</div>';
+    var due=[];
+    idx.forEach(function(d){ OFFS.forEach(function(o){ if(o.n>0 && addDays(d.date,o.n)===today) due.push(d.day+' · '+d.title+'（'+o.label+'）'); }); });
+    if(due.length) h+='<div class="banner amber"><b>今天（'+today+'）该复习：</b>'+esc(due.join('、'))+'</div>';
+    else h+='<div class="banner">今天（'+today+'）没有排到的复习节点——可以去刷最新一天的题。</div>';
+    h+='<div class="card" style="overflow-x:auto;padding:6px 10px"><table><tr><th>内容</th><th>学习日</th>'+OFFS.map(function(o){return '<th>'+o.label+'</th>'}).join('')+'<th></th></tr>';
+    idx.forEach(function(d){
+      h+='<tr><td><b>'+esc(d.day)+'</b><br>'+esc(d.title)+'</td><td>'+md(d.date)+'</td>';
+      OFFS.forEach(function(o){
+        var ds=addDays(d.date,o.n); var cls=ds===today?'today':(ds<today?'past':'');
+        h+='<td class="'+cls+'">'+md(ds)+(ds===today?'<br>今天':'')+'</td>';
+      });
+      h+='<td><button class="btn" data-goto="'+d.id+'">去刷题</button></td></tr>';
+    });
+    h+='</table></div>';
+    $('view').innerHTML=h;
+  }
+
+  function renderWrong(){
+    var st=getState(); var h='',n=0;
+    idx.forEach(function(d){
+      var D=DAYS[d.id]; if(!D) return;
+      (D.questions||[]).forEach(function(q){ var r=st[q.id]; if(r&&r.s==='no'){ n++; h+=wrongCard(d,q,r); } });
+    });
+    $('stats').innerHTML='';
+    $('view').innerHTML='<div class="banner">做错或自评“不会”的题会自动进这里。共 '+n+' 道 —— 重做对了或自评会了会自己移出去。</div>'+(h||'<div class="card">错题本是空的。</div>');
+  }
+
+  function wrongCard(d,q,r){
+    var h='<div class="card"><div class="qhead"><span class="badge">'+esc(d.day)+'</span><span class="badge">'+TYPE_NAME[q.type]+'</span>'+(q.tag?'<span class="tag">'+esc(q.tag)+'</span>':'')+'</div>';
+    h+='<div class="qtext">'+esc(q.q)+'</div>';
+    if(q.code) h+='<pre class="code">'+esc(q.code)+'</pre>';
+    if(q.type==='choice'||q.type==='judge'){
+      var opts=optsOf(q), ans=ansOf(q);
+      h+='<div class="exp">你的选择：<span class="no">'+esc(opts[r.pick])+'</span>　正确答案：<span class="ok">'+esc(opts[ans])+'</span></div>';
+    } else {
+      if(r.txt) h+='<div class="exp">你写的：'+esc(r.txt)+'</div>';
+      if(q.type==='coding') h+='<div class="exp"><b>参考答案：</b></div><pre class="code">'+esc(q.solution||'')+'</pre>';
+      else h+='<div class="exp"><b>参考答案：</b>'+esc(q.answer||'')+'</div>';
+    }
+    if(q.explain) h+='<div class="exp">'+esc(q.explain)+'</div>';
+    h+='<div class="row"><button class="btn" data-retry="'+q.id+'">重做 / 移出错题本</button></div></div>';
+    return h;
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
