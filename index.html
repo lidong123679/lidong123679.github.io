@@ -88,6 +88,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   <button class="tab" data-t="mis">错题</button>
   <button class="tab" data-t="tr">中译英</button>
   <button class="tab" data-t="sp">✍️ 拼写</button>
+  <button class="tab" data-t="dict">🎧 听写</button>
   <button class="tab" data-t="ch">选择</button>
   <button class="tab" data-t="wrg">📕 错题本</button>
   <button class="tab" data-t="es">范文</button>
@@ -204,11 +205,11 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
   function wrongSave(o){try{localStorage.setItem('cet4:wrong',JSON.stringify(o))}catch(e){}}
   function wrongAdd(item){if(!item||!item.key)return;var w=wrongAll();if(!w[item.key])w[item.key]=item;wrongSave(w)}
   function wrongDel(key){var w=wrongAll();if(w[key]){delete w[key];wrongSave(w)}}
-  function speak(txt){
+  function speak(txt,rate){
     if(!('speechSynthesis' in window)){alert('这个浏览器不支持朗读，换 Chrome / Edge / Safari 试试');return}
-    try{window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(String(txt));u.lang='en-US';u.rate=0.88;window.speechSynthesis.speak(u)}catch(e){}
+    try{window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(String(txt));u.lang='en-US';u.rate=rate||0.88;window.speechSynthesis.speak(u)}catch(e){}
   }
-  function sayBtn(txt,label){return '<button class="say" data-say="'+esc(txt)+'">'+(label||'🔊 朗读')+'</button>'}
+  function sayBtn(txt,label,rate){return '<button class="say" data-say="'+esc(txt)+'"'+(rate?' data-rate="'+rate+'"':'')+'>'+(label||'🔊 朗读')+'</button>'}
   function norm(s){return String(s||'').toLowerCase().replace(/[\u2019]/g,"'").replace(/[.,!?;:"'`]/g,' ').replace(/\s+/g,' ').trim()}
   function diffCheck(user,ans){
     var u=norm(user), a=norm(ans);
@@ -289,6 +290,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     else if(curTab==='mis')h=renderMis();
     else if(curTab==='tr')h=renderTr();
     else if(curTab==='sp')h=renderSp();
+    else if(curTab==='dict')h=renderDict();
     else if(curTab==='ch')h=renderCh();
     else if(curTab==='es')h=renderEs();
     else h=renderCk();
@@ -464,6 +466,20 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     else if(ok){st.innerHTML='<span class="right">✅ 完全正确！点「下一句」继续。</span>';var sp=store.get('sp',{});if(sp[i]!==1){sp[i]=1;store.set('sp',sp)}}
     else{st.innerHTML='<span class="why">还有字母不对（红色），继续敲…</span>'}
   }
+  function dictIdx(n){var i=store.get('dicti',0);if(i<0)i=0;if(i>n-1)i=n-1;return i}
+  function renderDict(){
+    var list=D.translate||[];
+    if(!list.length)return '<div class="card">今天没有听写练习。</div>';
+    var i=dictIdx(list.length), t=list[i], dm=store.get('dict',{}), din=store.get('dictin',{});
+    var done=0; Object.keys(dm).forEach(function(k){if(dm[k]===1)done++});
+    return '<div class="banner">🎧 <b>听写模式</b>（参考 GitHub 开源项目 Lis-li/english-listening-player）：只听发音、不看句子，把整句英文写下来；写完点「检查」，系统自动核对漏了哪些词。已完成 <b id="dictdone">'+done+'</b>/'+list.length+' 句。</div>'+
+      '<div class="card"><div class="srcd">第 '+(i+1)+' / '+list.length+' 句</div>'+
+      '<div style="margin:4px 0">'+sayBtn(t.en,'🔊 播放发音',0.78)+sayBtn(t.en,'🔊 慢速',0.5)+'</div>'+
+      '<textarea id="dictin" data-dict="'+i+'" style="width:100%;min-height:62px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;margin-top:6px;background:#fbfdfb" placeholder="听完后在这里写英文整句…">'+esc(din[i]||'')+'</textarea>'+
+      '<div style="margin-top:6px"><button class="btn solid" data-dchk="'+i+'">检查</button></div>'+
+      '<div class="autock" id="dictres'+i+'"></div>'+
+      '<div style="margin-top:8px"><button class="btn" data-dnav="prev"'+(i===0?' disabled':'')+'>⬅ 上一句</button> <button class="btn" data-dnav="next"'+(i===list.length-1?' disabled':'')+'>下一句 ➡</button></div></div>';
+  }
   function renderCh(){
     var picked=store.get('ch',{});
     var ok=0,n=0;
@@ -502,7 +518,18 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     var v=$('view');
     v.onclick=function(e){
       var t=e.target;
-      if(t.dataset.say){speak(t.dataset.say);return}
+      if(t.dataset.say){speak(t.dataset.say,t.dataset.rate?+t.dataset.rate:0.88);return}
+      if(t.dataset.dchk!==undefined){var di=+t.dataset.dchk, ta=$('dictin'), res=$('dictres'+di); if(!res)return;
+        var uval=ta?ta.value:'', ans=D.translate[di].en;
+        if(!norm(uval)){res.innerHTML='<div class="why">先点 🔊 听发音，把句子写下来再检查。</div>';return}
+        if(norm(uval)===norm(ans)){res.innerHTML='<div class="right">✅ 完全正确！点「下一句」继续。</div>';
+          var dm=store.get('dict',{}); if(dm[di]!==1){dm[di]=1;store.set('dict',dm);var de=$('dictdone');if(de)de.textContent=Object.keys(dm).filter(function(k){return dm[k]===1}).length}}
+        else{res.innerHTML=diffCheck(uval,ans)}
+        return}
+      if(t.dataset.dnav){var dlist=(D&&D.translate)||[]; if(!dlist.length)return; var dcur=dictIdx(dlist.length);
+        if(t.dataset.dnav==='prev'&&dcur>0){store.set('dicti',dcur-1);render();return}
+        if(t.dataset.dnav==='next'&&dcur<dlist.length-1){store.set('dicti',dcur+1);render();return}
+        return}
       if(t.dataset.bk==='exp'){exportData();return}
       if(t.dataset.bk==='imp'){$('impfile').click();return}
       if(t.dataset.bk==='sync'){manualSync();return}
@@ -531,6 +558,7 @@ footer{margin-top:30px;color:var(--mut);font-size:12.5px;text-align:center}
     };
     v.oninput=function(e){
       if(e.target.id==='spin'){drawSp();return}
+      if(e.target.id==='dictin'){var din=store.get('dictin',{});din[+e.target.dataset.dict]=e.target.value;store.set('dictin',din);return}
       if(e.target.dataset.tr!==undefined)store.set('tr'+e.target.dataset.tr,e.target.value);
       if(e.target.dataset.ck!==undefined){var ck=store.get('ck',{});ck[e.target.dataset.ck]=e.target.checked;store.set('ck',ck)}
     };
