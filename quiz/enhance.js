@@ -1,4 +1,4 @@
-/* 15 选 10 词库增强：不改原 app.js / exam.js，只在完型填空（练习页 + 模拟卷）上加 15 个选项。
+/* 15 选 10 词库增强：不改原 exam.js，只给完型填空（练习页 + 模拟卷）加 15 个选项。
    题库：10 个答案词 + 5 个干扰项；每个词只能用一次。 */
 (function(){
 var C=window.QUIZ_CLOZE; if(!C||!C.passages) return;
@@ -77,22 +77,25 @@ function makeBlankBtn(inp, mode){
   return btn;
 }
 function enhanceCloze(){
-  var box=document.getElementById('passage');
-  if(!box || box.dataset.x15) return;
-  var first=box.querySelector('input[data-blank]');
-  if(!first) return;
-  var pid=first.dataset.blank.split('#')[0]; var p=findPass(pid);
-  if(!p||!p.options) return;
-  box.dataset.x15='1';
+  var boxes=document.querySelectorAll('.passage[id^="passage-"]');
+  if(!boxes.length) return;
   var view=document.getElementById('view');
   var banner=view.querySelector('.banner');
   if(banner && !banner.dataset.x15){
     banner.dataset.x15='1';
-    banner.innerHTML='<b>完型填空（15 选 10）</b>：从下面 15 个词里选 10 个填进原文的 10 个空，每个词只能用一次（有 5 个干扰项用不上）。先点词库里的词，再点文章里的空；点已填的空可取消。做完点“提交检查”。';
+    banner.innerHTML='<b>完型填空（15 选 10）</b>：从每篇下面的 15 个词里选 10 个填进原文的 10 个空，每个词只能用一次（有 5 个干扰项用不上）。先点词库里的词，再点文章里的空；点已填的空可取消。做完点“提交检查”。3 篇都汇总在这一页。';
   }
-  var bank=makeBank(pid, 'cloze', view);
-  box.parentNode.insertBefore(bank, box);
-  [].forEach.call(box.querySelectorAll('input[data-blank]'), function(inp){ makeBlankBtn(inp, 'cloze'); });
+  [].forEach.call(boxes, function(box){
+    if(box.dataset.x15) return;
+    var first=box.querySelector('input[data-blank]');
+    if(!first) return;
+    var pid=first.dataset.blank.split('#')[0]; var p=findPass(pid);
+    if(!p||!p.options) return;
+    box.dataset.x15='1';
+    var bank=makeBank(pid, 'cloze', view);
+    box.parentNode.insertBefore(bank, box);
+    [].forEach.call(box.querySelectorAll('input[data-blank]'), function(inp){ makeBlankBtn(inp, 'cloze'); });
+  });
 }
 function enhanceExam(){
   var grid=document.querySelector('.xgrid');
