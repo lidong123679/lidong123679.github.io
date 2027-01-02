@@ -8,7 +8,7 @@ var BANKS={
   c3:["murmur","nervous","soak","though","friendly","littered","respect","redden","ignore","astonished","musters","silently","resemble","rumple","find"]
 };
 var NOTES={
-  c2:"15 选 10：10 个是答案词，5 个是干扰项（costs 成本、platform 平台、networking 社交网络、sales 销售额、profit 利潦），每个选项只能用一次。"
+  c2:"15 选 10：10 个是答案词，5 个是干扰项（costs 成本、platform 平台、networking 社交网络、sales 销售额、profit 利润），每个选项只能用一次。"
 };
 function L(i){ return String.fromCharCode(65+i); }
 function norm(s){ return String(s==null?'':s).trim().toLowerCase().replace(/\s+/g,' '); }
