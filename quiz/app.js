@@ -315,11 +315,10 @@ function renderVocab(){
 var s=getState(); var all=allVocab();
 var done=0,ok=0; all.forEach(function(q){ if(s[q.id]&&s[q.id].s){done++; if(s[q.id].s==='ok') ok++} });
 $('stats').innerHTML='<span class="stat">共 <b>'+all.length+'</b> 题</span><span class="stat">已做 <b>'+done+'</b></span><span class="stat">正确 <b>'+ok+'</b></span><span class="stat">正确率 <b>'+(done?Math.round(ok/done*100):0)+'%</b></span>';
-$('chips').style.display='flex';
-$('chips').innerHTML=V.groups.map(function(g){return '<button class="chip'+(g.id===curGroup?' on':'')+'" data-g="'+g.id+'">'+esc(g.title)+'</button>'}).join('');
-var g=null; V.groups.forEach(function(x){ if(x.id===curGroup) g=x });
-if(!g){ $('view').innerHTML='<div class="card">题库还没同步。</div>'; return; }
-var h='<div class="banner"><b>选词填空</b>：每空填一个单词的适当形式（名词单复数、动词时态、形容词别写错）。填完点“检查”，答对自动进打卡，答错自动进错题本。</div>';
+$('chips').style.display='none'; $('chips').innerHTML='';
+var h='<div class="banner"><b>选词填空</b>：每空填一个单词的适当形式（名词单复数、动词时态、形容词别写错）。填完点“检查”，答对自动进打卡，答错自动进错题本。44 题都汇总在这一页，按组从上往下刷。</div>';
+V.groups.forEach(function(g){
+h+='<div class="ghead">'+esc(g.title)+' <span class="exp">共 '+g.items.length+' 题</span></div>';
 if(g.id==='g2') h+='<div class="lead"><b>开篇例句</b>　His success with the project will take his career to new heights.<br>译文：他在这个项目上的成功把他的事业推向了新的高度。　重点短语：take … to new heights 把……推向新的高度</div>';
 g.items.forEach(function(q){
 var r=s[q.id]||{};
@@ -340,23 +339,23 @@ h+='<div class="row"><input class="qin" data-in="'+q.id+'" placeholder="填单�
 }
 h+='</div>';
 });
+});
 $('view').innerHTML=h;
 }
 function renderCloze(){
 var s=getState(); var total=C.passages.length*10;
 var done=0,ok=0; Object.keys(s).forEach(function(k){ if(k.indexOf('c')===0&&k.indexOf('#')>0&&s[k]&&s[k].s){done++; if(s[k].s==='ok') ok++} });
 $('stats').innerHTML='<span class="stat">共 <b>'+C.passages.length+'</b> 篇 · <b>'+total+'</b> 空</span><span class="stat">已做 <b>'+done+'</b> 空</span><span class="stat">正确 <b>'+ok+'</b></span><span class="stat">正确率 <b>'+(done?Math.round(ok/done*100):0)+'%</b></span>';
-$('chips').style.display='flex';
-$('chips').innerHTML=C.passages.map(function(p){return '<button class="chip'+(p.id===curPass?' on':'')+'" data-p="'+p.id+'">'+esc(p.tag)+' · '+esc(p.title)+'</button>'}).join('');
-var p=findPass(curPass); if(!p){ $('view').innerHTML='<div class="card">题库还没同步。</div>'; return; }
+$('chips').style.display='none'; $('chips').innerHTML='';
+var h='<div class="banner"><b>完型填空</b>：直接在原文的 10 个空里写单词（注意单复数、时态），空着不填的空不会算错；点“提交检查”看对了几空，没把握可以点“显示答案与译文”。3 篇都汇总在这一页。</div>';
+C.passages.forEach(function(p){
 var n=p.answers.length, checked=0, right=0;
 for(var i=1;i<=n;i++){ var r=s[p.id+'#'+i]; if(r&&r.s){checked++; if(r.s==='ok') right++;} }
-var h='<div class="banner"><b>完型填空</b>：直接在原文的 10 个空里写单词（注意单复数、时态），空着不填的空不会算错；点“提交检查”看对了几空，没把握可以点“显示答案与译文”。</div>';
 h+='<div class="card">';
 h+='<div class="qhead"><span class="badge">'+esc(p.tag)+'</span><span class="badge">完型填空 · 10 空</span><span class="tag">'+esc(p.topic)+'</span><span class="src">'+esc(p.src)+'</span></div>';
 h+='<div class="qtext" style="font-size:16px">'+esc(p.title)+'</div>';
 if(checked) h+='<div class="exp">已检查：填了 <b>'+checked+'</b> 空，对 <b>'+right+'</b> 空'+(right===n&&checked===n?'　<span class="ok">全对，太棒了！</span>':'')+'</div>';
-h+='<div class="passage" id="passage"></div>';
+h+='<div class="passage" id="passage-'+p.id+'"></div>';
 h+='<div class="row"><button class="btn solid" data-subcloze="'+p.id+'">提交检查</button><button class="btn" data-resetp="'+p.id+'">清空重做</button><button class="btn" data-showans="'+p.id+'">'+(revealed['ans-'+p.id]?'收起答案与译文':'显示答案与译文')+'</button></div>';
 if(revealed['ans-'+p.id]){
 h+='<div class="ansbox">';
@@ -379,8 +378,11 @@ h+='</details>';
 h+='</div>';
 }
 h+='</div>';
+});
 $('view').innerHTML=h;
-var box=$('passage'); var parts=p.passage.split(/(\{\d+\})/g);
+C.passages.forEach(function(p){
+var box=document.getElementById('passage-'+p.id); if(!box) return;
+var parts=p.passage.split(/(\{\d+\})/g);
 parts.forEach(function(seg){
 var m=seg.match(/^\{(\d+)\}$/);
 if(m){
@@ -394,6 +396,7 @@ inp.autocomplete='off'; inp.autocapitalize='off'; inp.spellcheck=false;
 if(r.s) inp.disabled=true;
 box.appendChild(inp);
 } else if(seg){ box.appendChild(document.createTextNode(seg)); }
+});
 });
 }
 function missing(ref,user){
